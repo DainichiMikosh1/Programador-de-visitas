@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Programador de Visitas</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- Tabs de Navegación -->
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="config">Configurar</button>
+        <button class="tab-btn" data-tab="view">Vista</button>
+    </div>
+
+    <!-- Tab: Configurar -->
+    <div class="tab-content active" id="configTab">
+    <div class="container">
+        <!-- Lado Izquierdo: Gestión de Usuarios y Clientes -->
+        <div class="left-panel">
+            <div class="panel-header">
+                <h2>Gestión de Rutas</h2>
+                <div class="form-group">
+                    <label for="userSelect">Seleccionar Usuario (Ruta):</label>
+                    <select id="userSelect">
+                        <option value="">-- Seleccione una Ruta --</option>
+                        <!-- Opciones se llenarán dinámicamente -->
+                    </select>
+                </div>
+            </div>
+
+            <div class="panel-content">
+                <h3 id="assignedClientsTitle">Clientes Asignados</h3>
+                <table id="assignedClientsTable">
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Nombre</th>
+                            <th>Dirección</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Filas se llenarán dinámicamente -->
+                    </tbody>
+                </table>
+                <button id="openModalBtn" class="btn-primary" disabled>Agregar Clientes</button>
+            </div>
+        </div>
+
+        <!-- Lado Derecho: Gestión de Frecuencias -->
+        <div class="right-panel">
+            <div class="panel-header compact-header">
+                <h2>Crear Frecuencia</h2>
+            </div>
+            
+            <div class="frequency-form-compact">
+                <div class="form-row">
+                    <div class="form-group-inline">
+                        <label for="freqName">Nombre:</label>
+                        <input type="text" id="freqName" placeholder="Ej. Visita Semanal">
+                    </div>
+                    <div class="form-group-inline">
+                        <label for="freqType">Tipo:</label>
+                        <select id="freqType">
+                            <option value="daily">Diariamente</option>
+                            <option value="weekly">Semanalmente</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group-inline">
+                        <label for="freqStartDate">Inicio:</label>
+                        <input type="date" id="freqStartDate">
+                    </div>
+                    <div class="form-group-inline">
+                        <label for="freqEndDate">Fin:</label>
+                        <input type="date" id="freqEndDate" placeholder="Opcional">
+                    </div>
+                </div>
+
+                <!-- Configuración Diaria -->
+                <div id="dailyConfig" class="config-section-compact">
+                    <div class="form-group-inline">
+                        <label for="dailyInterval">Cada:</label>
+                        <input type="number" id="dailyInterval" min="1" value="1" style="width: 60px;">
+                        <span class="interval-label">días</span>
+                    </div>
+                </div>
+
+                <!-- Configuración Semanal -->
+                <div id="weeklyConfig" class="config-section-compact hidden">
+                    <div class="form-group-inline">
+                        <label for="weeklyInterval">Cada:</label>
+                        <input type="number" id="weeklyInterval" min="1" value="1" style="width: 60px;">
+                        <span class="interval-label">semanas</span>
+                    </div>
+                    <div class="days-selector">
+                        <label class="day-check"><input type="checkbox" name="day" value="1">LUNES</label>
+                        <label class="day-check"><input type="checkbox" name="day" value="2">MARTES</label>
+                        <label class="day-check"><input type="checkbox" name="day" value="3">MIERCOLES</label>
+                        <label class="day-check"><input type="checkbox" name="day" value="4">JUEVES</label>
+                        <label class="day-check"><input type="checkbox" name="day" value="5">VIERNES</label>
+                        <label class="day-check"><input type="checkbox" name="day" value="6">SÁBADO</label>
+                        <label class="day-check"><input type="checkbox" name="day" value="0">DOMINGO</label>
+                    </div>
+                </div>
+
+                <button id="createFreqBtn" class="btn-success btn-compact">Crear Frecuencia</button>
+            </div>
+
+            <div class="panel-content">
+                <h3>Frecuencias Creadas</h3>
+                <table id="frequenciesTable">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Tipo</th>
+                            <th>Detalle</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Filas se llenarán dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Calendario de Visitas -->
+            <div class="calendar-section">
+                <div class="calendar-header">
+                    <button id="prevMonthBtn" class="btn-action">&lt;</button>
+                    <h3 id="calendarMonthYear"></h3>
+                    <button id="nextMonthBtn" class="btn-action">&gt;</button>
+                    <button id="openYearCalendarBtn" class="btn-primary">Ver Año Completo</button>
+                </div>
+                <div class="calendar-grid-header">
+                    <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div>
+                </div>
+                <div class="calendar-grid" id="calendarGrid">
+                    <!-- Días generados dinámicamente -->
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    <!-- Fin Tab: Configurar -->
+
+    <!-- Tab: Vista -->
+    <div class="tab-content" id="viewTab">
+        <div class="view-container">
+            <!-- Filtros -->
+            <div class="view-filters">
+                <h2>Visualizar Visitas Programadas</h2>
+                <div class="filters-row">
+                    <div class="form-group">
+                        <label for="viewRouteSelect">Filtrar por Ruta:</label>
+                        <select id="viewRouteSelect">
+                            <option value="all">Todas las Rutas</option>
+                            <!-- Opciones dinámicas -->
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="viewFreqSelect">Filtrar por Frecuencia:</label>
+                        <select id="viewFreqSelect">
+                            <option value="all">Todas las Frecuencias</option>
+                            <!-- Opciones dinámicas -->
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="viewClientSelect">Filtrar por Cliente:</label>
+                        <select id="viewClientSelect">
+                            <option value="all">Todos los Clientes</option>
+                            <!-- Opciones dinámicas -->
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contenedor de dos columnas: Calendario y Clientes -->
+            <div class="view-content-wrapper">
+                <!-- Calendario Vista (Lado Izquierdo) -->
+                <div class="view-calendar-section">
+                    <div class="calendar-header">
+                        <button id="viewPrevMonthBtn" class="btn-action">&lt;</button>
+                        <h3 id="viewCalendarMonthYear"></h3>
+                        <button id="viewNextMonthBtn" class="btn-action">&gt;</button>
+                        <button id="viewOpenYearCalendarBtn" class="btn-primary">Ver Año Completo</button>
+                    </div>
+                    <div class="calendar-grid-header">
+                        <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div>
+                    </div>
+                    <div class="calendar-grid" id="viewCalendarGrid">
+                        <!-- Días generados dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Tabla de Clientes del Día Seleccionado (Lado Derecho) -->
+                <div class="view-clients-section">
+                    <h3 id="selectedDayTitle">Seleccione un día para ver los clientes</h3>
+                    <table id="viewClientsTable">
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Cliente</th>
+                                <th>Dirección</th>
+                                <th>Ruta</th>
+                                <th>Frecuencia</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Filas dinámicas -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Fin Tab: Vista -->
+
+    <!-- Modal para Agregar Clientes -->
+    <div id="clientModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="closeClientModal">&times;</span>
+            <h2>Asignar Clientes a Ruta</h2>
+            
+            <div class="modal-body">
+                <div class="modal-column">
+                    <h3>Universo de Clientes (No Asignados)</h3>
+                    <div class="table-scroll">
+                        <table id="universeClientsTable">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Clientes disponibles -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="modal-column">
+                    <h3>Clientes en Ruta Actual</h3>
+                    <div class="table-scroll">
+                        <table id="modalAssignedClientsTable">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Clientes ya asignados -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Editar Frecuencia y Asignar Clientes -->
+    <div id="editFreqModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="closeFreqModal">&times;</span>
+            <h2>Editar Frecuencia y Asignar Clientes</h2>
+            
+            <div class="frequency-form">
+                <input type="hidden" id="editFreqId">
+                <div class="form-group">
+                    <label for="editFreqName">Nombre:</label>
+                    <input type="text" id="editFreqName">
+                </div>
+                <div class="form-group">
+                    <label for="editFreqStartDate">Fecha de Inicio:</label>
+                    <input type="date" id="editFreqStartDate">
+                </div>
+                <div class="form-group">
+                    <label for="editFreqEndDate">Fecha Final (Opcional):</label>
+                    <input type="date" id="editFreqEndDate">
+                    <small>Dejar vacío para frecuencia sin fin</small>
+                </div>
+                <div class="form-group">
+                    <label for="editFreqType">Tipo:</label>
+                    <select id="editFreqType">
+                        <option value="daily">Diariamente</option>
+                        <option value="weekly">Semanalmente</option>
+                    </select>
+                </div>
+
+                <!-- Configuración Diaria Edit -->
+                <div id="editDailyConfig" class="config-section">
+                    <div class="form-group">
+                        <label for="editDailyInterval">Repetir cada (días):</label>
+                        <input type="number" id="editDailyInterval" min="1">
+                    </div>
+                </div>
+
+                <!-- Configuración Semanal Edit -->
+                <div id="editWeeklyConfig" class="config-section hidden">
+                    <div class="form-group">
+                        <label for="editWeeklyInterval">Repetir cada (semanas):</label>
+                        <input type="number" id="editWeeklyInterval" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label>Días de la semana:</label>
+                        <div class="days-checkboxes" id="editDaysCheckboxes">
+                            <label><input type="checkbox" name="editDay" value="1"> Lun</label>
+                            <label><input type="checkbox" name="editDay" value="2"> Mar</label>
+                            <label><input type="checkbox" name="editDay" value="3"> Mié</label>
+                            <label><input type="checkbox" name="editDay" value="4"> Jue</label>
+                            <label><input type="checkbox" name="editDay" value="5"> Vie</label>
+                            <label><input type="checkbox" name="editDay" value="6"> Sáb</label>
+                            <label><input type="checkbox" name="editDay" value="0"> Dom</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="saveFreqBtn" class="btn-success">Guardar Cambios</button>
+            </div>
+
+            <hr>
+
+            <h3>Asignar Clientes a esta Frecuencia</h3>
+            <p><em>Mostrando clientes de la ruta seleccionada actualmente.</em></p>
+            <div class="modal-body">
+                <div class="modal-column">
+                    <h3>Clientes en Ruta (Disponibles)</h3>
+                    <div class="table-scroll">
+                        <table id="routeClientsForFreqTable">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Clientes de la ruta no en frecuencia -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="modal-column">
+                    <h3>Clientes en Frecuencia</h3>
+                    <div class="table-scroll">
+                        <table id="freqAssignedClientsTable">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Clientes en la frecuencia -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Calendario Anual -->
+    <div id="yearCalendarModal" class="modal">
+        <div class="modal-content modal-large">
+            <span class="close" id="closeYearCalendarModal">&times;</span>
+            <h2 id="yearCalendarTitle"></h2>
+            <div class="year-calendar-controls">
+                <button id="prevYearBtn" class="btn-action">&lt; Año Anterior</button>
+                <button id="nextYearBtn" class="btn-action">Año Siguiente &gt;</button>
+            </div>
+            <div class="year-calendar-grid" id="yearCalendarGrid">
+                <!-- Meses del año generados dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Calendario Anual (Vista) -->
+    <div id="viewYearCalendarModal" class="modal">
+        <div class="modal-content modal-large">
+            <span class="close" id="closeViewYearCalendarModal">&times;</span>
+            <h2 id="viewYearCalendarTitle"></h2>
+            <div class="year-calendar-controls">
+                <button id="viewPrevYearBtn" class="btn-action">&lt; Año Anterior</button>
+                <button id="viewNextYearBtn" class="btn-action">Año Siguiente &gt;</button>
+            </div>
+            <div class="year-calendar-grid" id="viewYearCalendarGrid">
+                <!-- Meses del año generados dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
