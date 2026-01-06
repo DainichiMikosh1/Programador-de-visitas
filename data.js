@@ -8,27 +8,25 @@ const usersData = [
 ];
 
 // Tabla Clientes
-// assignedUserId: null significa que no está asignado a ninguna ruta
 const clientsData = [
-    { id: 1, name: 'Tienda La Esquina', address: 'Av. Principal 123', assignedUserId: 1 },
-    { id: 2, name: 'Supermercado El Sol', address: 'Calle 5 de Mayo 45', assignedUserId: 1 },
-    { id: 3, name: 'Abarrotes Don Pepe', address: 'Blvd. Los Alamos 88', assignedUserId: 2 },
-    { id: 4, name: 'Farmacia Central', address: 'Plaza Mayor Local 4', assignedUserId: null },
-    { id: 5, name: 'Panadería El Trigo', address: 'Calle Reforma 200', assignedUserId: null },
-    { id: 6, name: 'Ferretería El Martillo', address: 'Av. Industrial 500', assignedUserId: null },
-    { id: 7, name: 'Papelería Escolar', address: 'Calle Universidad 33', assignedUserId: 2 },
-    { id: 8, name: 'Restaurante El Sabor', address: 'Calle del Hambre 99', assignedUserId: null },
-    { id: 9, name: 'Cafetería La Taza', address: 'Av. Café 77', assignedUserId: null },
-    { id: 10, name: 'Librería Mundo de Letras', address: 'Calle Cultura 12', assignedUserId: null },
-    { id: 11, name: 'Bazar El Artesano', address: 'Av. Artesanos 55', assignedUserId: null },
-    { id: 12, name: 'Tecnología El Gadget', address: 'Calle Tecnología 66', assignedUserId: null }
+    { id: 1, name: 'Tienda La Esquina', address: 'Av. Principal 123' },
+    { id: 2, name: 'Supermercado El Sol', address: 'Calle 5 de Mayo 45' },
+    { id: 3, name: 'Abarrotes Don Pepe', address: 'Blvd. Los Alamos 88' },
+    { id: 4, name: 'Farmacia Central', address: 'Plaza Mayor Local 4' },
+    { id: 5, name: 'Panadería El Trigo', address: 'Calle Reforma 200' },
+    { id: 6, name: 'Ferretería El Martillo', address: 'Av. Industrial 500' },
+    { id: 7, name: 'Papelería Escolar', address: 'Calle Universidad 33' },
+    { id: 8, name: 'Restaurante El Sabor', address: 'Calle del Hambre 99' },
+    { id: 9, name: 'Cafetería La Taza', address: 'Av. Café 77' },
+    { id: 10, name: 'Librería Mundo de Letras', address: 'Calle Cultura 12' },
+    { id: 11, name: 'Bazar El Artesano', address: 'Av. Artesanos 55' },
+    { id: 12, name: 'Tecnología El Gadget', address: 'Calle Tecnología 66' }
 ];
 
 // Tabla Frecuencias
 // type: 'daily' | 'weekly'
 // interval: número de días/semanas entre visitas
 // days: array de días de la semana (0=Domingo, 1=Lunes, etc.) - solo para tipo 'weekly', null para 'daily'
-// assignedUserId: ruta a la que pertenece esta frecuencia
 // endDate: fecha final de la frecuencia (null si no tiene fin)
 const frequenciesData = [
     { 
@@ -38,8 +36,7 @@ const frequenciesData = [
         endDate: null,
         type: 'daily',
         interval: 42, // Cada 42 días
-        days: null, // No aplica para tipo daily
-        assignedUserId: 1 // Asignada a Ruta 01
+        days: null // No aplica para tipo daily
     },
     { 
         id: 2, 
@@ -48,13 +45,30 @@ const frequenciesData = [
         endDate: '2026-12-31',
         type: 'weekly',
         interval: 1, // Cada 1 semana
-        days: [1, 5], // Lunes (1) y Viernes (5)
-        assignedUserId: 1 // Asignada a Ruta 01
+        days: [1, 5] // Lunes (1) y Viernes (5)
     }
 ];
 
-// Tabla Relacional Clientes_Frecuencia
-const clientFrequenciesData = [
-    { clientId: 1, frequencyId: 1 },
-    { clientId: 2, frequencyId: 2 }
+// Tabla Asignador
+// Esta tabla centraliza todas las asignaciones de clientes a rutas con sus frecuencias y secuencia de visita
+// id: identificador único de la asignación
+// clienteId: cliente asignado
+// frecuenciaId: frecuencia de visita aplicada
+// assignedUserId: ruta a la que pertenece esta asignación
+// secuencia: orden de visita dentro de la ruta
+const asignador = [
+    { 
+        id: 1,
+        clienteId: 1,
+        frecuenciaId: 1,
+        assignedUserId: 1,
+        secuencia: 1  
+    },
+    { 
+        id: 2,
+        clienteId: 2,
+        frecuenciaId: 2,
+        assignedUserId: 1,
+        secuencia: 2  
+    }
 ];

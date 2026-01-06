@@ -247,7 +247,8 @@ function renderAssignedClients() {
         return;
     }
 
-    let assignedClients = clientsData.filter(c => c.assignedUserId === currentSelectedUserId);
+    // Obtener asignaciones de la ruta seleccionada
+    let assignments = asignador.filter(a => a.assignedUserId === currentSelectedUserId);
     
     // Si hay una frecuencia seleccionada, filtrar solo clientes de esa frecuencia
     if (currentSelectedFreqId) {
@@ -255,19 +256,22 @@ function renderAssignedClients() {
         assignedClientsTitle.textContent = `Clientes asignados a la frecuencia "${freq.name}"`;
         openModalBtn.style.display = 'none'; // Ocultar botón cuando hay frecuencia seleccionada
         
-        const clientIdsInFreq = clientFrequenciesData
-            .filter(cf => cf.frequencyId === currentSelectedFreqId)
-            .map(cf => cf.clientId);
-        assignedClients = assignedClients.filter(c => clientIdsInFreq.includes(c.id));
+        assignments = assignments.filter(a => a.frecuenciaId === currentSelectedFreqId);
     } else {
         assignedClientsTitle.textContent = 'Clientes Asignados';
         openModalBtn.style.display = 'block'; // Mostrar botón cuando no hay frecuencia seleccionada
     }
 
-    assignedClients.forEach((client, index) => {
+    // Ordenar por secuencia
+    assignments.sort((a, b) => a.secuencia - b.secuencia);
+
+    assignments.forEach((assignment, index) => {
+        const client = clientsData.find(c => c.id === assignment.clienteId);
+        if (!client) return;
+        
         const row = document.createElement('tr');
         row.innerHTML = `
-            <td>${index + 1}</td>
+            <td>${assignment.secuencia}</td>
             <td>${client.name}</td>
             <td>${client.address}</td>
         `;
@@ -291,8 +295,13 @@ function renderModalTables() {
     universeClientsTableBody.innerHTML = '';
     modalAssignedClientsTableBody.innerHTML = '';
 
-    const availableClients = clientsData.filter(c => c.assignedUserId === null);
-    const assignedClients = clientsData.filter(c => c.assignedUserId === currentSelectedUserId);
+    // Clientes asignados a la ruta actual
+    const assignedClientIds = asignador
+        .filter(a => a.assignedUserId === currentSelectedUserId)
+        .map(a => a.clienteId);
+    
+    const availableClients = clientsData.filter(c => !assignedClientIds.includes(c.id));
+    const assignedClients = clientsData.filter(c => assignedClientIds.includes(c.id));
 
     availableClients.forEach(client => {
         const row = document.createElement('tr');
@@ -314,19 +323,44 @@ function renderModalTables() {
 }
 
 window.assignClient = function(clientId) {
-    const client = clientsData.find(c => c.id === clientId);
-    if (client) {
-        client.assignedUserId = currentSelectedUserId;
+    // Verificar que no exista ya una asignación de este cliente a esta ruta
+    const exists = asignador.some(a => a.clienteId === clientId && a.assignedUserId === currentSelectedUserId);
+    if (!exists) {
+        // Calcular nueva secuencia (siguiente número)
+        const maxSecuencia = asignador
+            .filter(a => a.assignedUserId === currentSelectedUserId)
+            .reduce((max, a) => Math.max(max, a.secuencia || 0), 0);
+        
+        // Generar nuevo ID
+        const newId = asignador.length > 0 ? Math.max(...asignador.map(a => a.id)) + 1 : 1;
+        
+        // Crear nueva asignación sin frecuencia (frecuenciaId: null)
+        asignador.push({
+            id: newId,
+            clienteId: clientId,
+            frecuenciaId: null,
+            assignedUserId: currentSelectedUserId,
+            secuencia: maxSecuencia + 1
+        });
         renderModalTables();
     }
 };
 
 window.unassignClient = function(clientId) {
-    const client = clientsData.find(c => c.id === clientId);
-    if (client) {
-        client.assignedUserId = null;
-        renderModalTables();
-    }
+    // Eliminar todas las asignaciones de este cliente en esta ruta
+    const indicesToRemove = [];
+    asignador.forEach((a, index) => {
+        if (a.clienteId === clientId && a.assignedUserId === currentSelectedUserId) {
+            indicesToRemove.push(index);
+        }
+    });
+    
+    // Eliminar en orden inverso para no afectar los índices
+    indicesToRemove.reverse().forEach(index => {
+        asignador.splice(index, 1);
+    });
+    
+    renderModalTables();
 };
 
 // --- Lógica de Frecuencias ---
@@ -375,14 +409,13 @@ function createFrequency() {
     }
 
     const newFreq = {
-        id: frequenciesData.length + 1,
+        id: frequenciesData.length > 0 ? Math.max(...frequenciesData.map(f => f.id)) + 1 : 1,
         name: name,
         startDate: startDate,
         endDate: freqEndDateInput.value || null,
         type: type,
         interval: interval,
-        days: days,
-        assignedUserId: currentSelectedUserId
+        days: days
     };
 
     frequenciesData.push(newFreq);
@@ -393,16 +426,25 @@ function createFrequency() {
     freqNameInput.value = '';
     freqStartDateInput.value = '';
     freqEndDateInput.value = '';
-    alert('Frecuencia creada exitosamente.');
+    
+    alert('Frecuencia creada exitosamente. Ahora asigne clientes a esta frecuencia.');
+    
+    // Abrir automáticamente el modal para asignar clientes
+    openEditFreqModal(newFreq.id);
 }
 
 function loadFrequencies() {
     frequenciesTableBody.innerHTML = '';
     
-    // Filtrar frecuencias por ruta seleccionada
-    const filteredFrequencies = currentSelectedUserId 
-        ? frequenciesData.filter(f => f.assignedUserId === currentSelectedUserId)
-        : [];
+    // Obtener frecuencias usadas en la ruta seleccionada desde asignador
+    let filteredFrequencies = [];
+    if (currentSelectedUserId) {
+        const freqIds = [...new Set(asignador
+            .filter(a => a.assignedUserId === currentSelectedUserId && a.frecuenciaId !== null)
+            .map(a => a.frecuenciaId))];
+        
+        filteredFrequencies = frequenciesData.filter(f => freqIds.includes(f.id));
+    }
     
     filteredFrequencies.forEach(freq => {
         let detailText = '';
@@ -533,22 +575,23 @@ function renderFreqModalTables() {
 
     if (!currentEditingFreqId) return;
 
-    // Clientes asignados a la frecuencia actual
-    // Buscamos en la tabla relacional clientFrequenciesData
-    const freqClientRelations = clientFrequenciesData.filter(cf => cf.frequencyId === currentEditingFreqId);
-    const freqClientIds = freqClientRelations.map(cf => cf.clientId);
+    // Clientes asignados a la frecuencia actual en la ruta actual
+    const freqClientIds = asignador
+        .filter(a => a.assignedUserId === currentSelectedUserId && a.frecuenciaId === currentEditingFreqId)
+        .map(a => a.clienteId);
 
     // Clientes en la frecuencia (Objetos completos)
     const clientsInFreq = clientsData.filter(c => freqClientIds.includes(c.id));
 
-    // Clientes disponibles para agregar:
-    // Deben ser de la ruta seleccionada (currentSelectedUserId) Y NO estar ya en la frecuencia
-    // Si no hay ruta seleccionada, ¿mostramos todos? El usuario dijo "clientes asignados a la ruta".
-    // Asumiremos que si no hay ruta seleccionada, no se pueden agregar clientes (o lista vacía).
+    // Clientes disponibles: deben estar en la ruta pero sin esta frecuencia
     let availableClients = [];
     if (currentSelectedUserId) {
+        const routeClientIds = asignador
+            .filter(a => a.assignedUserId === currentSelectedUserId)
+            .map(a => a.clienteId);
+        
         availableClients = clientsData.filter(c => 
-            c.assignedUserId === currentSelectedUserId && !freqClientIds.includes(c.id)
+            routeClientIds.includes(c.id) && !freqClientIds.includes(c.id)
         );
     } else {
         // Opcional: Mostrar mensaje de que debe seleccionar una ruta primero
@@ -582,22 +625,33 @@ function renderFreqModalTables() {
 }
 
 window.addClientToFreq = function(clientId) {
-    if (!currentEditingFreqId) return;
+    if (!currentEditingFreqId || !currentSelectedUserId) return;
     
-    // Verificar si ya existe (doble check)
-    const exists = clientFrequenciesData.some(cf => cf.clientId === clientId && cf.frequencyId === currentEditingFreqId);
-    if (!exists) {
-        clientFrequenciesData.push({ clientId: clientId, frequencyId: currentEditingFreqId });
+    // Buscar la asignación del cliente en esta ruta y actualizar su frecuencia
+    const assignment = asignador.find(a => 
+        a.clienteId === clientId && 
+        a.assignedUserId === currentSelectedUserId
+    );
+    
+    if (assignment) {
+        assignment.frecuenciaId = currentEditingFreqId;
         renderFreqModalTables();
+        loadFrequencies(); // Actualizar lista de frecuencias
     }
 };
 
 window.removeClientFromFreq = function(clientId) {
-    if (!currentEditingFreqId) return;
+    if (!currentEditingFreqId || !currentSelectedUserId) return;
 
-    const index = clientFrequenciesData.findIndex(cf => cf.clientId === clientId && cf.frequencyId === currentEditingFreqId);
-    if (index !== -1) {
-        clientFrequenciesData.splice(index, 1);
+    // Buscar la asignación y quitar la frecuencia (poner null)
+    const assignment = asignador.find(a => 
+        a.clienteId === clientId && 
+        a.assignedUserId === currentSelectedUserId && 
+        a.frecuenciaId === currentEditingFreqId
+    );
+    
+    if (assignment) {
+        assignment.frecuenciaId = null;
         renderFreqModalTables();
     }
 };
@@ -671,21 +725,31 @@ function createCalendarDay(dayNumber, visitCount, isOtherMonth) {
 function calculateVisitsForMonth(year, month) {
     const visitsPerDay = {};
     
-    // Filtrar frecuencias por ruta seleccionada
-    let filteredFrequencies = currentSelectedUserId 
-        ? frequenciesData.filter(f => f.assignedUserId === currentSelectedUserId)
+    // Obtener asignaciones de la ruta seleccionada
+    let assignments = currentSelectedUserId 
+        ? asignador.filter(a => a.assignedUserId === currentSelectedUserId && a.frecuenciaId !== null)
         : [];
     
     // Si hay una frecuencia seleccionada, filtrar solo esa frecuencia
     if (currentSelectedFreqId) {
-        filteredFrequencies = filteredFrequencies.filter(f => f.id === currentSelectedFreqId);
+        assignments = assignments.filter(a => a.frecuenciaId === currentSelectedFreqId);
     }
     
-    // Iterar sobre frecuencias de la ruta actual
-    filteredFrequencies.forEach(freq => {
-        // Obtener clientes asignados a esta frecuencia
-        const clientsInFreq = clientFrequenciesData.filter(cf => cf.frequencyId === freq.id);
-        const clientCount = clientsInFreq.length;
+    // Agrupar asignaciones por frecuencia
+    const assignmentsByFreq = {};
+    assignments.forEach(a => {
+        if (!assignmentsByFreq[a.frecuenciaId]) {
+            assignmentsByFreq[a.frecuenciaId] = [];
+        }
+        assignmentsByFreq[a.frecuenciaId].push(a);
+    });
+    
+    // Iterar sobre cada grupo de frecuencias
+    Object.keys(assignmentsByFreq).forEach(freqId => {
+        const freq = frequenciesData.find(f => f.id === parseInt(freqId));
+        if (!freq) return;
+        
+        const clientCount = assignmentsByFreq[freqId].length;
         
         if (clientCount === 0) return; // No hay clientes, saltamos esta frecuencia
         
@@ -929,10 +993,20 @@ function loadViewFrequencies() {
     // Cargar frecuencias filtradas por ruta
     viewFreqSelect.innerHTML = '<option value="all">Todas las Frecuencias</option>';
     
-    let filteredFreqs = frequenciesData;
+    let freqIds = [];
     if (viewSelectedRoute !== 'all') {
-        filteredFreqs = frequenciesData.filter(f => f.assignedUserId === parseInt(viewSelectedRoute));
+        // Obtener frecuencias usadas en esta ruta
+        freqIds = [...new Set(asignador
+            .filter(a => a.assignedUserId === parseInt(viewSelectedRoute) && a.frecuenciaId !== null)
+            .map(a => a.frecuenciaId))];
+    } else {
+        // Todas las frecuencias usadas en cualquier ruta
+        freqIds = [...new Set(asignador
+            .filter(a => a.frecuenciaId !== null)
+            .map(a => a.frecuenciaId))];
     }
+    
+    const filteredFreqs = frequenciesData.filter(f => freqIds.includes(f.id));
     
     filteredFreqs.forEach(freq => {
         const option = document.createElement('option');
@@ -948,30 +1022,23 @@ function loadViewClients() {
     // Cargar clientes filtrados por ruta y frecuencia
     viewClientSelect.innerHTML = '<option value="all">Todos los Clientes</option>';
     
-    let filteredClients = [];
+    let assignments = asignador.filter(a => a.frecuenciaId !== null);
     
-    // Obtener frecuencias según filtros
-    let relevantFreqs = frequenciesData;
+    // Filtrar por ruta si es necesario
     if (viewSelectedRoute !== 'all') {
-        relevantFreqs = relevantFreqs.filter(f => f.assignedUserId === parseInt(viewSelectedRoute));
+        assignments = assignments.filter(a => a.assignedUserId === parseInt(viewSelectedRoute));
     }
+    
+    // Filtrar por frecuencia si es necesario
     if (viewSelectedFreq !== 'all') {
-        relevantFreqs = relevantFreqs.filter(f => f.id === parseInt(viewSelectedFreq));
+        assignments = assignments.filter(a => a.frecuenciaId === parseInt(viewSelectedFreq));
     }
     
-    // Obtener IDs de frecuencias relevantes
-    const relevantFreqIds = relevantFreqs.map(f => f.id);
-    
-    // Obtener clientes que tienen al menos una de estas frecuencias
-    const clientIdsSet = new Set();
-    clientFrequenciesData.forEach(cf => {
-        if (relevantFreqIds.includes(cf.frequencyId)) {
-            clientIdsSet.add(cf.clientId);
-        }
-    });
+    // Obtener IDs únicos de clientes
+    const clientIds = [...new Set(assignments.map(a => a.clienteId))];
     
     // Obtener objetos de clientes
-    filteredClients = clientsData.filter(c => clientIdsSet.has(c.id));
+    const filteredClients = clientsData.filter(c => clientIds.includes(c.id));
     
     // Ordenar por nombre
     filteredClients.sort((a, b) => a.name.localeCompare(b.name));
@@ -1088,39 +1155,38 @@ function createViewCalendarDay(dayNumber, visitCount, isOtherMonth, year, month)
 function calculateViewVisitsForMonth(year, month) {
     const visitsPerDay = {};
     
-    // Filtrar frecuencias según los filtros seleccionados
-    let filteredFreqs = frequenciesData;
+    // Obtener asignaciones según filtros
+    let assignments = asignador.filter(a => a.frecuenciaId !== null);
     
     if (viewSelectedRoute !== 'all') {
-        filteredFreqs = filteredFreqs.filter(f => f.assignedUserId === parseInt(viewSelectedRoute));
+        assignments = assignments.filter(a => a.assignedUserId === parseInt(viewSelectedRoute));
     }
     
     if (viewSelectedFreq !== 'all') {
-        filteredFreqs = filteredFreqs.filter(f => f.id === parseInt(viewSelectedFreq));
+        assignments = assignments.filter(a => a.frecuenciaId === parseInt(viewSelectedFreq));
     }
     
-    filteredFreqs.forEach(freq => {
-        let clientsInFreq = clientFrequenciesData.filter(cf => cf.frequencyId === freq.id);
+    if (viewSelectedClient !== 'all') {
+        assignments = assignments.filter(a => a.clienteId === parseInt(viewSelectedClient));
+    }
+    
+    assignments.forEach(assignment => {
+        const freq = frequenciesData.find(f => f.id === assignment.frecuenciaId);
+        if (!freq) return;
         
-        // Si hay un cliente seleccionado, filtrar solo ese cliente
-        if (viewSelectedClient !== 'all') {
-            clientsInFreq = clientsInFreq.filter(cf => cf.clientId === parseInt(viewSelectedClient));
-        }
+        const visitDates = generateVisitDates(freq, year, month);
         
-        clientsInFreq.forEach(cf => {
-            const visitDates = generateVisitDates(freq, year, month);
-            
-            visitDates.forEach(date => {
-                const day = date.getDate();
-                if (!visitsPerDay[day]) {
-                    visitsPerDay[day] = { count: 0, clients: [] };
-                }
-                visitsPerDay[day].count++;
-                visitsPerDay[day].clients.push({
-                    clientId: cf.clientId,
-                    freqId: freq.id,
-                    routeId: freq.assignedUserId
-                });
+        visitDates.forEach(date => {
+            const day = date.getDate();
+            if (!visitsPerDay[day]) {
+                visitsPerDay[day] = { count: 0, clients: [] };
+            }
+            visitsPerDay[day].count++;
+            visitsPerDay[day].clients.push({
+                clientId: assignment.clienteId,
+                freqId: freq.id,
+                routeId: assignment.assignedUserId,
+                secuencia: assignment.secuencia
             });
         });
     });
